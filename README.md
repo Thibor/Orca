@@ -4,7 +4,7 @@
 <img src="/Resources/Orca.png" />
     <br>
     <br>
-    <b><i>Small uci chess engine 2650 elo.</i></b>
+    <b><i>Single file small uci chess engine 2650 elo.</i></b>
     <br>
     <br>
     <img src="https://img.shields.io/github/downloads/Thibor/Orca/total?color=critical&style=for-the-badge">
@@ -19,7 +19,8 @@ FIDE-rules-compliant chess engine
 ## Features
 
 - Single file
-- Elo 2500
+- Strength 2650 elo
+- Protocol UCI
 - Board 4 reversible bitboards
 - Move generator LSB MSB
 - En passant

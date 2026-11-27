@@ -631,8 +631,7 @@ static inline U64 BBDestinations(TPieceType piece, uint64_t sq, U64 occupation) 
 }
 
 /* If the king is in check this function return the pieces that are attacking the king. If there aren't it returns 0 */
-static inline U64 InCheck(Position* pos)
-{
+static inline U64 InCheck(Position* pos){
 	U64 kings = Kings(pos);
 	U64 king = kings & pos->PM;
 	U64 skKing = LSB(king);
@@ -1293,27 +1292,20 @@ static int SearchAlpha(Position* pos, int alpha, int beta, int depth, int ply, i
 	const int improving = ply > 1 && staticEval > ss[ply - 2].score;
 
 	if (ply && !inQuiescence && !inCheck && !inPv) {
-		int pruningEval = staticEval;
-		if (ttEntry->hash == hash)
-			if (inPv || ttEntry->depth < depth)
-				if (ttEntry->flag == TT_EXACT ||
-					(ttEntry->flag == TT_LOWER && ttScore > pruningEval) ||
-					(ttEntry->flag == TT_UPPER && ttScore < pruningEval))
-					pruningEval = ttScore;
 
 		// Reverse futility pruning
 		if (depth < 8) {
-			if (pruningEval - 71 * (depth - improving) >= beta)
-				return pruningEval;
-			inQuiescence = pruningEval + 238 * depth < alpha;
+			if (staticEval - 71 * (depth - improving) >= beta)
+				return staticEval;
+			inQuiescence = staticEval + 238 * depth < alpha;
 		}
 
 		// Null move pruning
-		if (depth > 2 && pruningEval >= beta && doNull && pos->PM & ~Pawns(pos) & ~Kings(pos)) {
+		if (depth > 2 && staticEval >= beta && doNull && pos->PM & ~Pawns(pos) & ~Kings(pos)) {
 			Position npos = *pos;
 			FlipPosition(&npos);
 			npos.enPassant = 8;
-			if (-SearchAlpha(&npos, -beta, -alpha, depth - 4 - depth / 5 - min((pruningEval - beta) / 196, 3), ply + 1, 0) >= beta)
+			if (-SearchAlpha(&npos, -beta, -alpha, depth - 4 - depth / 5 - min((staticEval - beta) / 196, 3), ply + 1, 0) >= beta)
 				return beta;
 		}
 	}
@@ -1667,23 +1659,18 @@ static void ParseGo(Position* pos, char* str) {
 	SearchIteratively(pos);
 }
 
-void UciCommand(char* str) {
-	if (!strncmp(str, "ucinewgame", 10));
-	else if (!strncmp(str, "uci", 3)) {
-		printf("id name %s\nuciok\n", NAME);
-		fflush(stdout);
-	}
-	else if (!strncmp(str, "isready", 7)) {
-		printf("readyok\n");
-		fflush(stdout);
-	}
-	else if (!strncmp(str, "go", 2))ParseGo(&pos, str + 2);
-	else if (!strncmp(str, "position", 8))ParsePosition(&pos, str + 8);
-	else if (!strncmp(str, "print", 5))PrintBoard(&pos);
-	else if (!strncmp(str, "perft", 5))UciPerformance(&pos);
-	else if (!strncmp(str, "bench", 5))UciBench(&pos);
-	else if (!strncmp(str, "stop", 4))info.stop = TRUE;
-	else if (!strncmp(str, "quit", 4))exit(0);
+void UciCommand(char* line) {
+	char command[0xff] = { 0 };
+	sscanf(line, "%s", command);
+	if (!strcmp(command, "uci"))printf("id name %s\nuciok\n", NAME);
+	else if (!strcmp(command, "isready"))printf("readyok\n");
+	else if (!strcmp(command, "go"))ParseGo(&pos, line + 2);
+	else if (!strcmp(command, "position"))ParsePosition(&pos, line + 8);
+	else if (!strcmp(command, "print"))PrintBoard(&pos);
+	else if (!strcmp(command, "perft"))UciPerformance(&pos);
+	else if (!strcmp(command, "bench"))UciBench(&pos);
+	else if (!strcmp(command, "stop"))info.stop = TRUE;
+	else if (!strcmp(command, "quit"))exit(0);
 }
 
 static void Init() {
