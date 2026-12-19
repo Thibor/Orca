@@ -324,39 +324,10 @@ int mg_pst[PT_NB][64];
 int eg_pst[PT_NB][64];
 
 /* array of bitboards that contains all the knight destination for every square */
-const U64 KnightDest[64] = { 0x0000000000020400ULL,0x0000000000050800ULL,0x00000000000a1100ULL,0x0000000000142200ULL,
-						   0x0000000000284400ULL,0x0000000000508800ULL,0x0000000000a01000ULL,0x0000000000402000ULL,
-						   0x0000000002040004ULL,0x0000000005080008ULL,0x000000000a110011ULL,0x0000000014220022ULL,
-						   0x0000000028440044ULL,0x0000000050880088ULL,0x00000000a0100010ULL,0x0000000040200020ULL,
-						   0x0000000204000402ULL,0x0000000508000805ULL,0x0000000a1100110aULL,0x0000001422002214ULL,
-						   0x0000002844004428ULL,0x0000005088008850ULL,0x000000a0100010a0ULL,0x0000004020002040ULL,
-						   0x0000020400040200ULL,0x0000050800080500ULL,0x00000a1100110a00ULL,0x0000142200221400ULL,
-						   0x0000284400442800ULL,0x0000508800885000ULL,0x0000a0100010a000ULL,0x0000402000204000ULL,
-						   0x0002040004020000ULL,0x0005080008050000ULL,0x000a1100110a0000ULL,0x0014220022140000ULL,
-						   0x0028440044280000ULL,0x0050880088500000ULL,0x00a0100010a00000ULL,0x0040200020400000ULL,
-						   0x0204000402000000ULL,0x0508000805000000ULL,0x0a1100110a000000ULL,0x1422002214000000ULL,
-						   0x2844004428000000ULL,0x5088008850000000ULL,0xa0100010a0000000ULL,0x4020002040000000ULL,
-						   0x0400040200000000ULL,0x0800080500000000ULL,0x1100110a00000000ULL,0x2200221400000000ULL,
-						   0x4400442800000000ULL,0x8800885000000000ULL,0x100010a000000000ULL,0x2000204000000000ULL,
-						   0x0004020000000000ULL,0x0008050000000000ULL,0x00110a0000000000ULL,0x0022140000000000ULL,
-						   0x0044280000000000ULL,0x0088500000000000ULL,0x0010a00000000000ULL,0x0020400000000000ULL };
+U64 bbKnightAttack[64];
 /* The same for the king */
-const U64 KingDest[64] = { 0x0000000000000302ULL,0x0000000000000705ULL,0x0000000000000e0aULL,0x0000000000001c14ULL,
-						  0x0000000000003828ULL,0x0000000000007050ULL,0x000000000000e0a0ULL,0x000000000000c040ULL,
-						  0x0000000000030203ULL,0x0000000000070507ULL,0x00000000000e0a0eULL,0x00000000001c141cULL,
-						  0x0000000000382838ULL,0x0000000000705070ULL,0x0000000000e0a0e0ULL,0x0000000000c040c0ULL,
-						  0x0000000003020300ULL,0x0000000007050700ULL,0x000000000e0a0e00ULL,0x000000001c141c00ULL,
-						  0x0000000038283800ULL,0x0000000070507000ULL,0x00000000e0a0e000ULL,0x00000000c040c000ULL,
-						  0x0000000302030000ULL,0x0000000705070000ULL,0x0000000e0a0e0000ULL,0x0000001c141c0000ULL,
-						  0x0000003828380000ULL,0x0000007050700000ULL,0x000000e0a0e00000ULL,0x000000c040c00000ULL,
-						  0x0000030203000000ULL,0x0000070507000000ULL,0x00000e0a0e000000ULL,0x00001c141c000000ULL,
-						  0x0000382838000000ULL,0x0000705070000000ULL,0x0000e0a0e0000000ULL,0x0000c040c0000000ULL,
-						  0x0003020300000000ULL,0x0007050700000000ULL,0x000e0a0e00000000ULL,0x001c141c00000000ULL,
-						  0x0038283800000000ULL,0x0070507000000000ULL,0x00e0a0e000000000ULL,0x00c040c000000000ULL,
-						  0x0302030000000000ULL,0x0705070000000000ULL,0x0e0a0e0000000000ULL,0x1c141c0000000000ULL,
-						  0x3828380000000000ULL,0x7050700000000000ULL,0xe0a0e00000000000ULL,0xc040c00000000000ULL,
-						  0x0203000000000000ULL,0x0507000000000000ULL,0x0a0e000000000000ULL,0x141c000000000000ULL,
-						  0x2838000000000000ULL,0x5070000000000000ULL,0xa0e0000000000000ULL,0x40c0000000000000ULL };
+U64 bbKingAttack[64];
+
 
 /* masks for finding the pawns that can capture with an enpassant (in move generation) */
 const U64 enPassant[8] = {
@@ -467,6 +438,16 @@ static inline U64 NW(const U64 bb) { return (bb << 7) & ~FILE_H_BB; }
 static inline U64 NE(const U64 bb) { return (bb << 9) & ~FILE_A_BB; }
 static inline U64 SW(const U64 bb) { return (bb >> 9) & ~FILE_H_BB; }
 static inline U64 SE(const U64 bb) { return (bb >> 7) & ~FILE_A_BB; }
+
+static U64 KnightAttackBB(const U64 bb) {
+	return (((bb << 15) | (bb >> 17)) & 0x7F7F7F7F7F7F7F7FULL) | (((bb << 17) | (bb >> 15)) & 0xFEFEFEFEFEFEFEFEULL) |
+		(((bb << 10) | (bb >> 6)) & 0xFCFCFCFCFCFCFCFCULL) | (((bb << 6) | (bb >> 10)) & 0x3F3F3F3F3F3F3F3FULL);
+}
+
+static U64 KingAttackBB(const U64 bb) {
+	return (bb << 8) | (bb >> 8) | (((bb >> 1) | (bb >> 9) | (bb << 7)) & 0x7F7F7F7F7F7F7F7FULL) |
+		(((bb << 1) | (bb << 9) | (bb >> 7)) & 0xFEFEFEFEFEFEFEFEULL);
+}
 
 
 /*
@@ -622,11 +603,11 @@ static inline U64 BBPieces(Position* pos, TPieceType piece) {
 /* return the bitboard with the destinations of a piece in a square (exept for pawns) */
 static inline U64 BBDestinations(TPieceType piece, uint64_t sq, U64 occupation) {
 	switch (piece) {
-	case KNIGHT: return KnightDest[sq];
+	case KNIGHT: return bbKnightAttack[sq];
 	case BISHOP: return GenBishop(sq, occupation);
 	case ROOK: return GenRook(sq, occupation);
 	case QUEEN: return GenRook(sq, occupation) | GenBishop(sq, occupation);
-	case KING: return KingDest[sq];
+	case KING: return bbKingAttack[sq];
 	}
 }
 
@@ -637,11 +618,11 @@ static inline U64 InCheck(Position* pos){
 	U64 skKing = LSB(king);
 	U64 occupation = Occupation(pos);
 	U64 opposing = pos->PM ^ occupation;
-	return (((KnightDest[skKing] & Knights(pos)) |
+	return (((bbKnightAttack[skKing] & Knights(pos)) |
 		(GenRook(skKing, occupation) & (Rooks(pos) | Queens(pos))) |
 		(GenBishop(skKing, occupation) & (Bishops(pos) | Queens(pos))) |
 		((((king << 9) & 0xFEFEFEFEFEFEFEFEULL) | ((king << 7) & 0x7F7F7F7F7F7F7F7FULL)) & Pawns(pos)) |
-		(KingDest[skKing] & kings)) & opposing);
+		(bbKingAttack[skKing] & kings)) & opposing);
 }
 
 /* try the move and see if the king is in check. If so return the attacking pieces, if not return 0 */
@@ -666,11 +647,11 @@ static inline U64 Illegal(Position* pos, Move move) {
 			newoccupation ^= to >> 8;
 		}
 	}
-	return (((KnightDest[sqKing] & Knights(pos)) |
+	return (((bbKnightAttack[sqKing] & Knights(pos)) |
 		(GenRook(sqKing, newoccupation) & (Rooks(pos) | Queens(pos))) |
 		(GenBishop(sqKing, newoccupation) & (Bishops(pos) | Queens(pos))) |
 		((((bbKing << 9) & 0xFEFEFEFEFEFEFEFEULL) | ((bbKing << 7) & 0x7F7F7F7F7F7F7F7FULL)) & Pawns(pos)) |
-		(KingDest[sqKing] & Kings(pos))) & newopposing);
+		(bbKingAttack[sqKing] & Kings(pos))) & newopposing);
 }
 
 /* Generate all pseudo-legal quiet moves */
@@ -1700,8 +1681,17 @@ static void InitTT(U64 mb) {
 	EEClear();
 }
 
+static void InitBitboards() {
+	for (int sq = 0; sq < 64; ++sq) {
+		U64 bb = BIT(sq);
+		bbKnightAttack[sq] = KnightAttackBB(bb);
+		bbKingAttack[sq] = KingAttackBB(bb);
+	}
+}
+
 int main(const int argc, const char** argv) {
 	Init();
+	InitBitboards();
 	InitHash();
 	InitTT(32);
 	setbuf(stdout, NULL);
